@@ -633,12 +633,31 @@ def main(argv=None):
         print("ngrids ", ngrids)
         gridpoints = mjdvals.min() + 0.5 * dT + np.arange(ngrids) * dT
         print(gridpoints)
+        with pyfits.open(args.eventname) as f:
+            gti_hdr = f[args.gtiextname].header
+            if "MJDREF" in gti_hdr:
+                mjdref = float(gti_hdr["MJDREF"])
+            elif "MJDREFI" in gti_hdr:
+                mjdref = float(gti_hdr["MJDREFI"]) + float(
+                    gti_hdr.get("MJDREFF", 0.0)
+                )
+            elif "MJDREF" in hdr:
+                mjdref = float(hdr["MJDREF"])
+            else:
+                mjdref = float(hdr["MJDREFI"]) + float(hdr.get("MJDREFF", 0.0))
+            timezero = float(gti_hdr.get("TIMEZERO", 0.0))
+            gti_t0 = (
+                mjdref + (f[args.gtiextname].data.field("start") + timezero) / 86400.0
+            )
+            gti_t1 = (
+                mjdref + (f[args.gtiextname].data.field("stop") + timezero) / 86400.0
+            )
         toas = deque()
         for i in range(ngrids):
             # make a TOA
-            ph0, ph1 = np.searchsorted(
-                mjdvals, [gridpoints[i] - 0.5 * dT, gridpoints[i] + 0.5 * dT]
-            )
+            grid_t0 = gridpoints[i] - 0.5 * dT
+            grid_t1 = gridpoints[i] + 0.5 * dT
+            ph0, ph1 = np.searchsorted(mjdvals, [grid_t0, grid_t1])
             m, p, t = mjds[ph0:ph1], phases[ph0:ph1], ph_times[ph0:ph1]
             print(
                 "Generating TOA ph0={}, ph1={}, len(m)={}, i={}".format(
@@ -651,8 +670,29 @@ def main(argv=None):
                 tmid = Time(gridpoints[i], format="mjd", scale="utc")
             if len(m) > 0:
                 print("m[0]={0}, m[1]={1}".format(m[0], m[-1]))
+                grid_exp = (
+                    float(
+                        np.sum(
+                            np.maximum(
+                                0.0,
+                                np.minimum(gti_t1, grid_t1)
+                                - np.maximum(gti_t0, grid_t0),
+                            )
+                        )
+                    )
+                    * 86400.0
+                )
                 toas.append(
-                    estimate_toa(m, p, t, args.topo, obs, modelin, tmid, **toa_kwargs)
+                    estimate_toa(
+                        m,
+                        p,
+                        t,
+                        args.topo,
+                        obs,
+                        modelin,
+                        tmid,
+                        **{**toa_kwargs, "exposure": grid_exp},
+                    )
                 )
                 toas[-1][0].flags["htest"] = "{0:.2f}".format(hm(p))
         toafinal, toafinal_err = list(zip(*toas))
