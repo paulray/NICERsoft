@@ -109,7 +109,7 @@ def untar(obsid, outdir):
 
 
 def decrypt(passwd, obsid_dir, gpg_v):
-    cmd = "find {} -name '*.gpg' -exec {} --batch --yes --passphrase '{}'  {{}} \; -delete".format(
+    cmd = "find {} -name '*.gpg' -exec {} --batch --yes --passphrase '{}'  {{}} \\; -delete".format(
         obsid_dir, gpg_v, passwd
     )
     try:
@@ -120,7 +120,7 @@ def decrypt(passwd, obsid_dir, gpg_v):
 
 
 def unzip(obsid_dir):
-    cmd = "find {} -name '*.gz' -exec gunzip {{}} \;".format(obsid_dir)
+    cmd = "find {} -name '*.gz' -exec gunzip {{}} \\;".format(obsid_dir)
     os.system(cmd)
 
 
@@ -378,7 +378,7 @@ def main(argv=None):
             "Data files not decrypted. The following command can decrypt all files:"
         )
         print(
-            " find {} -name '*.gpg' -exec gpg --batch --yes --passphrase 'your_passphrase'  {{}} \; -delete".format(
+            " find {} -name '*.gpg' -exec gpg --batch --yes --passphrase 'your_passphrase'  {{}} \\; -delete".format(
                 workingdir
             )
         )
@@ -387,7 +387,7 @@ def main(argv=None):
         log.warning(
             "Data files not unzipped. The following command can unzip all (decrypted) files:"
         )
-        print(" find {} -name '*.gz' -exec gunzip {{}} \;".format(workingdir))
+        print(" find {} -name '*.gz' -exec gunzip {{}} \\;".format(workingdir))
 
 
 if __name__ == "__main__":

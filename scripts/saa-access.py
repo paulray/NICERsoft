@@ -18,8 +18,6 @@ from nicer.mcc import MCC
 from nicer.values import *
 import nicer.yday_custom
 
-tnow = Time.now()
-dt = tnow.datetime
 mnames = [
     "Jan",
     "Feb",
@@ -42,9 +40,7 @@ Satellite-NICER-To-AreaTarget-SAA:  Access Summary Report
 NICER-To-SAA
 ------------
                   Access     Start Time (ISO-YD)       Stop Time (ISO-YD)     Duration (sec)
-                  ------    ---------------------    ---------------------    --------------""".format(
-    dt.day, mnames[dt.month], dt.year, dt.hour, dt.minute, dt.second
-)
+                  ------    ---------------------    ---------------------    --------------"""
 
 
 def get_parser():
@@ -105,7 +101,13 @@ def main(argv=None):
 
     tstart = None
     naccess = 1
-    print(header, file=outfile)
+    dt = Time.now().datetime
+    print(
+        header.format(
+            dt.day, mnames[dt.month - 1], dt.year, dt.hour, dt.minute, dt.second
+        ),
+        file=outfile,
+    )
     prev = in_any[0]
     tstartlist = []
     tstoplist = []
