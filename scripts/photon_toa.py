@@ -634,24 +634,33 @@ def main(argv=None):
         gridpoints = mjdvals.min() + 0.5 * dT + np.arange(ngrids) * dT
         print(gridpoints)
         with pyfits.open(args.eventname) as f:
-            gti_hdr = f[args.gtiextname].header
+            gtiext = args.gtiextname
+            if gtiext not in f and gtiext == "GTI" and "STDGTI" in f:
+                log.info("No GTI extension found, using STDGTI")
+                gtiext = "STDGTI"
+            if gtiext not in f:
+                log.error(
+                    "GTI extension '{0}' not found in {1} (needed for --grid "
+                    "exposure). Available extensions: {2}. Use --gtiextname "
+                    "to select one.".format(
+                        args.gtiextname,
+                        args.eventname,
+                        ", ".join(h.name for h in f[1:]),
+                    )
+                )
+                sys.exit(1)
+            gti_hdr = f[gtiext].header
             if "MJDREF" in gti_hdr:
                 mjdref = float(gti_hdr["MJDREF"])
             elif "MJDREFI" in gti_hdr:
-                mjdref = float(gti_hdr["MJDREFI"]) + float(
-                    gti_hdr.get("MJDREFF", 0.0)
-                )
+                mjdref = float(gti_hdr["MJDREFI"]) + float(gti_hdr.get("MJDREFF", 0.0))
             elif "MJDREF" in hdr:
                 mjdref = float(hdr["MJDREF"])
             else:
                 mjdref = float(hdr["MJDREFI"]) + float(hdr.get("MJDREFF", 0.0))
             timezero = float(gti_hdr.get("TIMEZERO", 0.0))
-            gti_t0 = (
-                mjdref + (f[args.gtiextname].data.field("start") + timezero) / 86400.0
-            )
-            gti_t1 = (
-                mjdref + (f[args.gtiextname].data.field("stop") + timezero) / 86400.0
-            )
+            gti_t0 = mjdref + (f[gtiext].data.field("start") + timezero) / 86400.0
+            gti_t1 = mjdref + (f[gtiext].data.field("stop") + timezero) / 86400.0
         toas = deque()
         for i in range(ngrids):
             # make a TOA
