@@ -76,6 +76,22 @@ Interactive: the fit is controlled with the mouse and keyboard in the plot windo
 :prog: fitharms.py
 ```
 
+(findffdoterrs)=
+## findffdoterrs.py
+
+Refines F0 and F1 from a PRESTO `.bestprof` solution by maximizing the
+unbinned photon likelihood. The pulse profile is the empirical Fourier-series
+estimate (de Jager, Raubenheimer & Swanepoel 1989), so for weak signals this
+maximizes Z²ₘ (Buccheri et al. 1983). Uncertainties come from the Fisher
+information, marginalized over the absolute pulse phase. See the module
+docstring for references.
+
+```{argparse}
+:filename: ../scripts/findffdoterrs.py
+:func: get_parser
+:prog: findffdoterrs.py
+```
+
 (calcrms)=
 ## calcrms.py
 
