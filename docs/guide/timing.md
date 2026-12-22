@@ -60,6 +60,27 @@ H-test value, short exposure or large uncertainty.
 reports the source and background properties without making TOAs, and
 {ref}`pardiff.py <pardiff>` compares two timing models.
 
+## Absolute phase alignment
+
+Comparing radio and X-ray profiles needs the absolute phase of the timing
+model to be right, not just its spin frequency. Phase zero is set by the TZR
+reference TOA (`TZRMJD`, `TZRFRQ`, `TZRSITE`), usually a radio TOA measured
+against the radio template. For an X-ray photon, at infinite frequency, the
+phase is only as good as the DM at that TOA and the model's extrapolation from
+its data span. {ref}`check_phase_alignment.py <check-phase-alignment>` reports,
+for one or more `.par` files:
+
+- the TZR TOA, its DM and DM delay, and whether it is in a DMX bin;
+- how far the model is extrapolated to the photon, and the phase error that
+  implies, from the parameter errors and from the red noise;
+- the size of any empirical terms (Wave, WaveX, IFunc, PiecewiseSpindown),
+  which only describe the fitted data and should not be trusted outside it;
+- with several par files, the phase differences between them over time. A
+  constant offset points to the TZR TOA; one that grows with time points to the
+  spin, astrometric or binary parameters.
+
+Each file gets a verdict of OK, CAUTION, DANGER or UNKNOWN.
+
 ## Other formats
 
 {ref}`nicerfits2presto.py <nicerfits2presto>` converts events to

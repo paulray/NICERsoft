@@ -139,6 +139,19 @@ Finds the energy range that maximizes the pulsation significance.
 :prog: pardiff.py
 ```
 
+(check-phase-alignment)=
+## check_phase_alignment.py
+
+Checks whether timing models give the same absolute phase for an X-ray photon,
+and how far that phase can be trusted. Use it before comparing radio and X-ray
+profiles, for example with `RPP-profile.py --radio`.
+
+```{argparse}
+:filename: ../scripts/check_phase_alignment.py
+:func: get_parser
+:prog: check_phase_alignment.py
+```
+
 (jodrellcrabmonthly2par)=
 ## jodrellcrabmonthly2par.py
 

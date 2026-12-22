@@ -98,6 +98,12 @@ This will:
 
 **nicerfits2presto.py**: Convert NICER event files to PRESTO format for periodicity searches
 
+**check_phase_alignment.py**: Check the radio / X-ray absolute phase alignment of one or more `.par` files
+- Computes the phase of a simulated infinite-frequency photon and reports the TZR TOA (DM, DMX coverage), extrapolation error, and the size of empirical terms (Wave, WaveX, IFunc, PiecewiseSpindown)
+- With several par files, compares their phases with the first one over time
+- Gives each file a verdict: OK, CAUTION, DANGER or UNKNOWN. Warnings passed to `Report.warn(..., fatal=True)`, such as a finite-frequency TZR TOA with no DM, force DANGER
+- Use it before comparing radio and X-ray profiles (e.g. `RPP-profile.py --radio`)
+
 ### Spectral Analysis (RPP Catalog Suite)
 
 The RPP (Rotating Periodic Pulsars) scripts form a coherent spectral analysis pipeline:
