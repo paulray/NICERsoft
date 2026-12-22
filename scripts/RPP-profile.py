@@ -69,6 +69,16 @@ def get_parser():
         default=None,
     )
     parser.add_argument(
+        "--radio",
+        help="ASCII radio template (columns: phase, intensity; '#' comments), "
+        "e.g. from psrchive2txt.py. Use for pulsars not in 3PC; the LAT slot of "
+        "the multiband plot is left blank. Overrides the 3PC radio profile if "
+        "--lat3pc is also given. Radio and X-ray phases only align if the .par "
+        "file used for PULSE_PHASE comes from radio timing with this same "
+        "template; otherwise the radio profile may be offset in phase.",
+        default=None,
+    )
+    parser.add_argument(
         "--toa-mc",
         action="store_true",
         help="Check the TOA Cramer-Rao bound with a Monte Carlo of simulated 5 ks observations",
@@ -603,8 +613,7 @@ def main(argv=None):
         if args.outbase is not None:
             latfig.savefig(f"{args.outbase}_LAT.png")
 
-    if args.lat3pc:
-        print(f"3PC {args.lat3pc}")
+    if args.lat3pc or args.radio:
         multifig, multiax = plt.subplots(1, 1)
 
         # --- NICER profile (always available): compute, but don't plot yet
@@ -626,57 +635,91 @@ def main(argv=None):
         radio_x = radio_y = None
 
         # --- Try to read LAT and RADIO from the 3PC file
-        with pyfits.open(args.lat3pc) as f:
-            if "GAMMA_LC" in f:
-                has_lat = True
-                dataphmin = f["GAMMA_LC"].data["Ph_Min"]
-                dataphmax = f["GAMMA_LC"].data["Ph_Max"]
-                dataCounts = f["GAMMA_LC"].data["GT100_WtCnt"]
-                mid = (dataphmin + dataphmax) / 2.0
-                dmin = np.nanmin(dataCounts)
-                dmax = np.nanmax(dataCounts)
-                scdata = (dataCounts - dmin) / (dmax - dmin + 1e-12)
-                lat_x, lat_y = mid, scdata
+        if args.lat3pc:
+            print(f"3PC {args.lat3pc}")
+            with pyfits.open(args.lat3pc) as f:
+                if "GAMMA_LC" in f:
+                    has_lat = True
+                    dataphmin = f["GAMMA_LC"].data["Ph_Min"]
+                    dataphmax = f["GAMMA_LC"].data["Ph_Max"]
+                    dataCounts = f["GAMMA_LC"].data["GT100_WtCnt"]
+                    mid = (dataphmin + dataphmax) / 2.0
+                    dmin = np.nanmin(dataCounts)
+                    dmax = np.nanmax(dataCounts)
+                    scdata = (dataCounts - dmin) / (dmax - dmin + 1e-12)
+                    lat_x, lat_y = mid, scdata
 
-            if "RADIO_PROFILE" in f:
-                has_radio = True
-                radiophmin = f["RADIO_PROFILE"].data["Ph_Min"]
-                radiophmax = f["RADIO_PROFILE"].data["Ph_Max"]
-                radio = f["RADIO_PROFILE"].data["Norm_Intensity"]
-                midr = (radiophmin + radiophmax) / 2.0
-                rmin_r = np.nanmin(radio)
-                rmax_r = np.nanmax(radio)
-                sradio = (radio - rmin_r) / (rmax_r - rmin_r + 1e-12)
-                radio_x, radio_y = midr, sradio
+                if "RADIO_PROFILE" in f and not args.radio:
+                    has_radio = True
+                    radiophmin = f["RADIO_PROFILE"].data["Ph_Min"]
+                    radiophmax = f["RADIO_PROFILE"].data["Ph_Max"]
+                    radio = f["RADIO_PROFILE"].data["Norm_Intensity"]
+                    midr = (radiophmin + radiophmax) / 2.0
+                    rmin_r = np.nanmin(radio)
+                    rmax_r = np.nanmax(radio)
+                    sradio = (radio - rmin_r) / (rmax_r - rmin_r + 1e-12)
+                    radio_x, radio_y = midr, sradio
+
+        # --- Radio template from an ASCII file (e.g. psrchive2txt.py output).
+        # Phases are taken as bin left edges (bin/nbin), so plot as a step
+        # over two rotations, like the NICER profile.
+        # Phase alignment: the template's phase zero matches the X-ray
+        # PULSE_PHASE zero only if the .par file used to compute PULSE_PHASE
+        # comes from radio timing with this same template. Absolute phase is
+        # then set by the TZR reference TOA, which was measured against the
+        # template, so the zero point carries over. With an ephemeris from
+        # elsewhere (another template, a PHOFF, X-ray-only timing, etc.) the
+        # radio profile can be offset in phase and nothing here corrects it.
+        if args.radio:
+            print(f"Radio template {args.radio}")
+            rph, rflux = np.loadtxt(args.radio, usecols=(0, 1), unpack=True)
+            order = np.argsort(rph)
+            rph, rflux = rph[order], rflux[order]
+            rmin_r = np.nanmin(rflux)
+            rmax_r = np.nanmax(rflux)
+            sradio = (rflux - rmin_r) / (rmax_r - rmin_r + 1e-12)
+            has_radio = True
+            radio_step = True
+            radio_x = np.concatenate((rph, rph + 1.0, [2.0]))
+            radio_y = np.concatenate((sradio, sradio, sradio[-1:]))
+        else:
+            radio_step = False
 
         # --- Dynamic stacking: assign vertical levels only to available series
         level = 0.0
         if has_radio:
-            multiax.plot(radio_x, radio_y, "r-", label="Radio", alpha=0.7)
+            if radio_step:
+                multiax.step(
+                    radio_x, radio_y, "r-", where="post", label="Radio", alpha=0.7
+                )
+            else:
+                multiax.plot(radio_x, radio_y, "r-", label="Radio", alpha=0.7)
             level += 1.0
 
         # NICER goes next
+        nicer_level = level
         multiax.step(
             np.concatenate((edges[:-1], 1.0 + edges)),
-            np.concatenate((scrates, scrates, np.array(scrates[-1:]))) + (level if level else 0.0),
+            np.concatenate((scrates, scrates, np.array(scrates[-1:]))) + nicer_level,
             where="post",
             label="NICER"
         )
         level += 1.0
 
-        # LAT on top if present
+        # LAT on top. Its slot is always reserved, so it is left blank for
+        # pulsars with no gamma-ray profile (e.g. --radio without --lat3pc).
         if has_lat:
             multiax.step(lat_x, lat_y + level, "k-", where="post", label="Fermi/LAT")
-            level += 1.0
+        level += 1.0
 
-
-        # Off-pulse region
-        multiax.plot([float(optres["BB_OFFPULSE"][0]),float(optres["BB_OFFPULSE"][0])],[1,2], linestyle="--", color="k",label='Off-pulse')
+        # Off-pulse region (marked across the NICER profile)
+        offy = [nicer_level, nicer_level + 1.0]
+        multiax.plot([float(optres["BB_OFFPULSE"][0]),float(optres["BB_OFFPULSE"][0])],offy, linestyle="--", color="k",label='Off-pulse')
         if float(optres["BB_OFFPULSE"][1]) > float(optres["BB_OFFPULSE"][0]):
-            multiax.plot([float(optres["BB_OFFPULSE"][1]),float(optres["BB_OFFPULSE"][1])],[1,2], linestyle="--", color="k")
+            multiax.plot([float(optres["BB_OFFPULSE"][1]),float(optres["BB_OFFPULSE"][1])],offy, linestyle="--", color="k")
         else:
             # It wraps over phase=1; move it so that it doesn't look weird/discontinuous when 2 rotations are shown:
-            multiax.plot([float(optres["BB_OFFPULSE"][1])+1,float(optres["BB_OFFPULSE"][1])+1],[1,2], linestyle="--", color="k")
+            multiax.plot([float(optres["BB_OFFPULSE"][1])+1,float(optres["BB_OFFPULSE"][1])+1],offy, linestyle="--", color="k")
 
         # Layout
         multiax.set_xlabel("Phase")
