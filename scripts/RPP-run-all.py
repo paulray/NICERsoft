@@ -288,6 +288,16 @@ def recorded_command(logfile):
     return cmd
 
 
+def component_params(model):
+    """Parameter numbers (1-based) of each component of a standard model: [[1], [2, 3], ...]."""
+    groups = [[1]]  # nH
+    for comp in MODELS[model].split("*")[1].strip("()").split("+"):
+        if comp.strip() in ("bbody", "powerlaw"):
+            start = groups[-1][-1] + 1
+            groups.append([start, start + 1])
+    return groups
+
+
 def auto_frozen(logfile):
     """Parameter numbers RPP-spec-onoff.py froze itself after the first fit (pegged or unconstrained)."""
     frozen = set()
@@ -355,13 +365,19 @@ def plan_spectra(args, src):
         xcm = logfile[: -len(".log")] + ".xcm"
         values = xcm_values(xcm) if os.path.exists(xcm) else []
         if len(values) == NPARS[model]:
-            # Parameters the fit froze itself (e.g. a kT pegged at 200 keV, a norm at 0)
-            # would trap the new fit: start those from the defaults instead
-            reset = sorted(i for i in auto_frozen(logfile) if 1 <= i <= len(values))
+            # A component with a parameter the fit froze itself (e.g. a kT pegged at
+            # 200 keV, a norm at 0) is degenerate, so the rest of its values are
+            # meaningless too: start the whole component from the defaults
+            frozen = auto_frozen(logfile)
+            reset = sorted(i for g in component_params(model) if frozen & set(g) for i in g)
             defaults_ = default_startvals(model)
             for i in reset:
                 values[i - 1] = defaults_[i - 1]
-            note = f"; parameter(s) {','.join(map(str, reset))}, which it froze, from the defaults" if reset else ""
+            note = (
+                f"; parameter(s) {','.join(map(str, reset))} (components the fit froze parameters of) from the defaults"
+                if reset
+                else ""
+            )
             steps.append(
                 (
                     f"{model}: {logfile} predates command records; start from its best fit ({xcm}){note}",
