@@ -6,10 +6,55 @@ from astropy.io import fits
 import matplotlib.pyplot as plt
 import numpy as np
 import time
+import filecmp
+import shutil
 from subprocess import *
 from glob import glob
 
 # This script is to be run from dir where we want *pipe dirs to be written
+
+
+def par_psrname(parfile):
+    """Pulsar name from the PSRJ, PSR or PSRB line of a par file, or None."""
+    names = {}
+    with open(parfile, errors="replace") as f:
+        for line in f:
+            tok = line.split()
+            if len(tok) >= 2 and tok[0] in ("PSRJ", "PSR", "PSRB"):
+                names.setdefault(tok[0], tok[1])
+    for key in ("PSRJ", "PSR", "PSRB"):
+        if key in names:
+            return names[key]
+    return None
+
+
+def phasing_parfile_name(args):
+    """RPP-<psrname>.par, the record of the par file used to phase the events."""
+    name = args.srcname if args.srcname is not None else par_psrname(args.parfile)
+    if name is None:
+        sys.exit(f"No PSRJ/PSR line in {args.parfile}; give --srcname so the par file can be recorded.")
+    return f"RPP-{name}.par"
+
+
+def record_phasing_parfile(args, record):
+    """Keep an exact copy of the par file just used to compute PULSE_PHASE."""
+    if os.path.exists(record):
+        if filecmp.cmp(args.parfile, record, shallow=False):
+            print(f"Phasing par file unchanged: {record}")
+            return
+        print(f"Phases recomputed with a different par file: replacing {record}")
+    shutil.copyfile(args.parfile, record)
+    print(f"Recorded the par file used for phasing ({args.parfile}) as {record}")
+
+
+def check_phasing_parfile(args, record):
+    """With --no_psrpipe, phases come from an earlier run: say whether this par file made them."""
+    if not os.path.exists(record):
+        print(f"WARNING: no {record}, so the par file used to phase the existing events is not known. "
+              "Rerun with --rephase to phase them with this par file and record it.")
+    elif not filecmp.cmp(args.parfile, record, shallow=False):
+        print(f"WARNING: the existing events were phased with {record}, which differs from {args.parfile}. "
+              "Use --rephase to rephase them with this par file.")
 
 
 def get_parser():
@@ -17,6 +62,9 @@ def get_parser():
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
         description="""Make files needed for RPP catalog spectral analysis.
     NOTE: This script is to be called from within the dir where we want the <obsid>_pipe output dirs to be written.
+    When it phases the events (by running psrpipe.py, or with --rephase), it saves an exact copy of the
+    par file as RPP-<srcname>.par (or RPP-<name from the par file>.par without --srcname), as the record
+    of what the phases were computed with.
     """,
     )
 
@@ -41,7 +89,8 @@ def get_parser():
     )
     parser.add_argument(
         "--rephase",
-        help="Skip psrpipe.py, rephase .evt files in existing <obsid>_pipe dirs with the provided par file.",
+        help="Skip psrpipe.py, rephase .evt files in existing <obsid>_pipe dirs with the provided par file. "
+        "Like a psrpipe.py run, this saves a copy of the par file as RPP-<srcname>.par.",
         default=False,
         action="store_true",
     )
@@ -84,6 +133,8 @@ def main(argv=None):
 
     par = args.parfile
     ddir = args.datadir
+    # Work out the name now, so a bad name fails before hours of psrpipe.py
+    phasing_record = phasing_parfile_name(args)
 
     # -------------------------------------
 
@@ -97,6 +148,9 @@ def main(argv=None):
         )
         print(cmd)
         os.system(cmd)
+        record_phasing_parfile(args, phasing_record)
+    elif args.no_psrpipe and not args.rephase:
+        check_phasing_parfile(args, phasing_record)
 
     # -------------------------------------
 
@@ -111,6 +165,10 @@ def main(argv=None):
             cmd = 'photonphase --orbfile '+orbfile+' --addphase '+eventfile+' '+args.parfile
             print(cmd)
             os.system(cmd)
+        if pipe_dirs:
+            record_phasing_parfile(args, phasing_record)
+        else:
+            print("WARNING: --rephase found no <obsid>_pipe dirs; nothing was rephased.")
 
     # -------------------------------------
 

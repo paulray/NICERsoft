@@ -12,9 +12,11 @@ RPP-spec-onoff.py in ANALYSIS_DIR and updates a clone of the RPPcat repo:
   RPP-OnOff-Spectra/<psr>-onoff-<model>-<stamp>.{yml,log,xcm,png}
       An extra copy of the set for the chosen best model (one set per pulsar);
       the previous top-level set becomes outdated.
-  RPP-parfiles/
-      Checked against the par file used for the analysis (--parfile, or the
-      only *.par in ANALYSIS_DIR or its parent) and replaced if it differs.
+  RPP-parfiles/RPP-<psr>.par
+      Checked against the par file used to phase the events and replaced if it
+      differs. That is RPP-<psr>.par, the copy RPP-prep.py keeps in the analysis
+      dir (or its parent), unless --parfile names another; without either, the
+      only .par file there.
 
 The script prints the plan and asks before copying anything. It then offers to
 git add the new and changed files, git rm the outdated ones, and commit. It
@@ -69,7 +71,8 @@ def get_parser():
     )
     parser.add_argument(
         "--parfile",
-        help="Par file used for the analysis (default: the only .par file in the analysis dir or its parent).",
+        help="Par file used for the analysis (default: RPP-<psr>.par, the record RPP-prep.py keeps, "
+        "in the analysis dir or its parent; failing that, the only .par file there).",
         default=None,
     )
     parser.add_argument(
@@ -411,12 +414,19 @@ def plan_best(plan, final, best, top, dest, src, rppcat):
                     plan.remove(old[ext], f"top-level copy replaced by {best} {stamp}")
 
 
-def find_analysis_par(adir, args):
+def find_analysis_par(adir, src, args):
     if args.parfile:
         if not os.path.isfile(args.parfile):
             sys.exit(f"--parfile {args.parfile} not found")
         return args.parfile
-    for d in (adir, os.path.dirname(os.path.abspath(adir))):
+    dirs = (adir, os.path.dirname(os.path.abspath(adir)))
+    # RPP-prep.py's exact copy of the par file it phased the events with
+    for d in dirs:
+        record = os.path.join(d, f"RPP-{src}.par")
+        if os.path.isfile(record):
+            return record
+    # Analyses phased before RPP-prep.py kept that record
+    for d in dirs:
         pars = sorted(glob(os.path.join(d, "*.par")))
         if len(pars) == 1:
             return pars[0]
@@ -428,10 +438,11 @@ def find_analysis_par(adir, args):
     return None
 
 
-def plan_parfile(plan, adir, dest, rppcat, aliases, args):
-    apar = find_analysis_par(adir, args)
+def plan_parfile(plan, adir, src, dest, rppcat, aliases, args):
+    apar = find_analysis_par(adir, src, args)
     if apar is None:
-        plan.warnings.append("no *.par in the analysis dir or its parent; par file not checked (use --parfile)")
+        plan.warnings.append(f"no RPP-{src}.par or other par file in the analysis dir or its parent; "
+                             "par file not checked (use --parfile)")
         return
     if apar == "ambiguous":
         plan.warnings.append("more than one par file found; par file not checked (use --parfile)")
@@ -456,7 +467,11 @@ def plan_parfile(plan, adir, dest, rppcat, aliases, args):
             plan.notes.append(f"par file up to date: {plan.rel(p)}")
             return
 
-    dst = os.path.join(pardir, os.path.basename(apar))
+    # RPPcat keeps the phasing record under the pulsar's RPPcat name
+    dstname = os.path.basename(apar)
+    if dstname == f"RPP-{src}.par":
+        dstname = f"RPP-{dest}.par"
+    dst = os.path.join(pardir, dstname)
     plan.copy(apar, dst)
     if not matches:
         plan.notes.append("no par file for this pulsar in RPP-parfiles yet")
@@ -482,11 +497,11 @@ def plan_parfile(plan, adir, dest, rppcat, aliases, args):
     others = [p for p in matches if p != dst]
     if len(matches) == 1 and others:
         # The only par file for this pulsar, under another name: replace it
-        plan.remove(others[0], f"replaced by {os.path.basename(apar)}")
+        plan.remove(others[0], f"replaced by {dstname}")
     elif others and not args.dry_run:
         for p in others:
             if ask(f"Retire {plan.rel(p)} (it will be git rm'd)?"):
-                plan.remove(p, f"replaced by {os.path.basename(apar)}")
+                plan.remove(p, f"replaced by {dstname}")
     elif others:
         plan.notes.append(
             f"would ask whether to retire: {', '.join(plan.rel(p) for p in others)}"
@@ -573,7 +588,7 @@ def main(argv=None):
         plan_best(plan, final, best, top, dest, src, rppcat)
     else:
         plan.notes.append("no OnOff spectral results in the analysis dir")
-    plan_parfile(plan, adir, dest, rppcat, aliases, args)
+    plan_parfile(plan, adir, src, dest, rppcat, aliases, args)
 
     touched = [dst for _, dst, _ in plan.copies] + [p for p, _ in plan.removals]
     if touched:

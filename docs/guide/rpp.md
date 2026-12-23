@@ -19,6 +19,12 @@ It:
 
 1. Runs {ref}`psrpipe.py <psrpipe>` on every ObsID, with the cuts used for the
    catalog (`--nomap --emin 0.22 --emax 15.01 --tidy --cormin 1.5 --kpmax 5 --mingti 100 --maxovershoot 1.5 --maxundershoot 600 --medianundershoot=100`), to make phase-tagged event files.
+   With `--rephase` it instead recomputes the phases of the existing event
+   files with `photonphase`. Either way it saves an exact copy of the par file
+   as `RPP-<srcname>.par` (the name from the par file's `PSRJ` or `PSR` line
+   without `--srcname`), as the record of what the phases were computed with.
+   With `--no_psrpipe` the phases are left alone and the record is not
+   changed; the script warns if the given par file differs from it.
 2. Merges the event files (`merged.evt`) and makes a 2–10 keV light curve.
 3. Removes background flares with {ref}`cr_cut.py <cr-cut>`, cutting at a
    percentile of the count-rate distribution (`--cps_cut_percentile`, default 95%), to make `merged_cut.evt`.
@@ -90,9 +96,11 @@ RPP-update-RPPcat.py --dry-run /mnt/nicer/analysis/RPPcat/J1012+5307/under500
 - The script lists each model's fit statistic and asks for the best model
   (`--best` to give it). An extra copy of that model's set goes at the top
   level of `RPP-OnOff-Spectra/`, replacing the previous one.
-- The par file used for the analysis (`--parfile`, or the only `*.par` in the
-  analysis directory or its parent) is compared with the one in
-  `RPP-parfiles/`, and replaces it if they differ.
+- The par file used to phase the events is compared with the one in
+  `RPP-parfiles/`, and replaces it as `RPP-<psr>.par` if they differ. That par
+  file is the `RPP-<psr>.par` record kept by RPP-prep.py in the analysis
+  directory (or its parent), unless `--parfile` names another. For analyses
+  phased before RPP-prep.py kept the record, it is the only `.par` file there.
 
 The script prints the plan and asks before copying. It then offers to
 `git add` the new and changed files, `git rm` the outdated ones and commit.
