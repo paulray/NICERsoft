@@ -7,6 +7,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import time
 import filecmp
+import shlex
 import shutil
 from subprocess import *
 from glob import glob
@@ -40,6 +41,8 @@ def record_phasing_parfile(args, record):
     """Keep an exact copy of the par file just used to compute PULSE_PHASE."""
     if os.path.exists(record):
         if filecmp.cmp(args.parfile, record, shallow=False):
+            # Touch it: its time is when the events were last phased (RPP-run-all.py uses this)
+            os.utime(record)
             print(f"Phasing par file unchanged: {record}")
             return
         print(f"Phases recomputed with a different par file: replacing {record}")
@@ -57,11 +60,22 @@ def check_phasing_parfile(args, record):
               "Use --rephase to rephase them with this par file.")
 
 
+# One line per completed run: "<date time>\t<command>". RPP-run-all.py reuses the newest settings.
+HISTORY_FILE = "RPP-prep-history.txt"
+
+
+def record_run(argv):
+    cmd = shlex.join([os.path.basename(sys.argv[0]) or "RPP-prep.py"] + list(argv))
+    with open(HISTORY_FILE, "a") as f:
+        f.write(time.strftime("%Y-%m-%d %H:%M:%S") + "\t" + cmd + "\n")
+
+
 def get_parser():
     parser = argparse.ArgumentParser(
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
         description="""Make files needed for RPP catalog spectral analysis.
     NOTE: This script is to be called from within the dir where we want the <obsid>_pipe output dirs to be written.
+    Each completed run adds its command line to RPP-prep-history.txt.
     When it phases the events (by running psrpipe.py, or with --rephase), it saves an exact copy of the
     par file as RPP-<srcname>.par (or RPP-<name from the par file>.par without --srcname), as the record
     of what the phases were computed with.
@@ -129,6 +143,8 @@ def get_parser():
 
 
 def main(argv=None):
+    if argv is None:
+        argv = sys.argv[1:]
     args = get_parser().parse_args(argv)
 
     par = args.parfile
@@ -349,6 +365,9 @@ def main(argv=None):
         cmd = 'RPP-pulsedspec.py merged_cut.evt '+args.srcname+'_profinfo.yml merged_cutmpu7RPP.rmf merged_cutmpu7RPP.arf'
     print(cmd)
     os.system(cmd)
+
+    record_run(argv)
+    print(f"Settings of this run added to {HISTORY_FILE}")
 
 
 if __name__ == "__main__":

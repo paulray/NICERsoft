@@ -7,6 +7,7 @@ import matplotlib.pyplot as plt
 import argparse
 import os, sys
 import time
+import shlex
 import numpy as np
 
 # Parsing of CL -------------------------------------------------------
@@ -45,6 +46,8 @@ def get_parser():
 
 
 def main(argv=None):
+    if argv is None:
+        argv = sys.argv[1:]
     args = get_parser().parse_args(argv)
 
     # Load models -------------------------------------------------------
@@ -73,6 +76,11 @@ def main(argv=None):
     Fit.perform()
     Fit.show()
     Xset.closeLog()
+
+    # End the log with the command that made it, so RPP-run-all.py can repeat the fit
+    with open(logfile, "a") as fd:
+        cmd = shlex.join([os.path.basename(sys.argv[0]) or "RPP-xcm-plot-onoff.py"] + list(argv))
+        fd.write("\n\nRPP command: " + cmd + "\n")
 
     # When we get the data points without background subtraction and reset the spec.background = '' before plotting, that resets the Fit.* variables, so let's save what we need to show on the plots:
     test_statistic = Fit.testStatistic

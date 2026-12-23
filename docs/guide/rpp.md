@@ -25,6 +25,7 @@ It:
    without `--srcname`), as the record of what the phases were computed with.
    With `--no_psrpipe` the phases are left alone and the record is not
    changed; the script warns if the given par file differs from it.
+   Each completed run adds its command line to `RPP-prep-history.txt`.
 2. Merges the event files (`merged.evt`) and makes a 2–10 keV light curve.
 3. Removes background flares with {ref}`cr_cut.py <cr-cut>`, cutting at a
    percentile of the count-rate distribution (`--cps_cut_percentile`, default 95%), to make `merged_cut.evt`.
@@ -61,9 +62,54 @@ mymodel.xcm` and use {ref}`RPP-spec-from-xcm.py <rpp-spec-from-xcm>` to refit th
 
 The pulsed spectrum is the on-pulse spectrum with the off-pulse spectrum as
 background. {ref}`RPP-driver-onoff.py <rpp-driver-onoff>` fits the standard
-models to it with {ref}`RPP-spec-onoff.py <rpp-spec-onoff>`, and
-{ref}`RPP-xcm-plot-onoff.py <rpp-xcm-plot-onoff>` handles a fit saved from
-XSPEC.
+models to it with {ref}`RPP-spec-onoff.py <rpp-spec-onoff>` (`--models` picks
+some of them), and {ref}`RPP-xcm-plot-onoff.py <rpp-xcm-plot-onoff>` handles a
+fit saved from XSPEC.
+
+To improve a fit, run `RPP-spec-onoff.py` for that model with other starting
+values, and with `--freeze` to hold parameters at their starting values. Both
+`RPP-spec-onoff.py` and `RPP-xcm-plot-onoff.py` end their log with the command
+that made it, so the fit can be repeated.
+
+(rpp-run-all-guide)=
+## Running the whole analysis
+
+{ref}`RPP-run-all.py <rpp-run-all>` runs `RPP-prep.py` and then the pulsed
+spectral fits, in the pulsar's analysis directory:
+
+```bash
+RPP-run-all.py --dry-run /mnt/nicer/pars/J0030+0451.par
+```
+
+The first time, give the data directory with `--datadir`. After that, it
+repeats the last analysis as closely as it can:
+
+- **Source name:** the one the existing outputs use (`--srcname` to change it).
+- **Data directory, `--p0` and `--cps_cut_percentile`:** the last run's.
+  RPP-prep.py adds the command line of each completed run to
+  `RPP-prep-history.txt`, and the newest line is used. For runs from before
+  that record, the data directory comes from `rawmkffiles.txt`, and the other
+  two get RPP-prep.py's defaults unless given.
+- **Events:** psrpipe.py runs only if there are no `<obsid>_pipe` directories
+  (`--psrpipe` to run it anyway; it warns about ObsIDs with no `_pipe`
+  directory). The events are rephased with the given par file unless they
+  certainly already were: `RPP-<srcname>.par` matches the par file, no event
+  file is newer than it, and every event file has phases. `--rephase` and
+  `--no-rephase` override this.
+- **Energy band:** the one in `<srcname>_profinfo.yml` from the last run, so
+  nioptcuts.py does not run (`--optimize-band` to run it, or `--emin` and
+  `--emax`).
+- **`--par_range`** is used only when given.
+- **Spectral fits:** each model is refit the way it was last fit, by repeating
+  the command at the end of its newest log, with the same starting values and
+  frozen parameters. A fit whose log predates these records starts from its
+  best-fit values, except for parameters that the fit had frozen because they
+  were pegged or unconstrained, which start from the defaults. A model never
+  fit before gets `RPP-driver-onoff.py`'s defaults, as does every model with
+  `--fresh`.
+
+`--dry-run` prints what it would run, and why. If `RPP-prep.py` fails to remake
+`load_pulsedspec.py`, it stops before the spectral fits.
 
 ## Errors and fluxes from XSPEC logs
 

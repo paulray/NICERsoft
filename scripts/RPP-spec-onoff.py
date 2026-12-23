@@ -10,6 +10,7 @@ import numpy as np
 import re
 import traceback
 import copy
+import shlex
 
 # Parsing of CL -------------------------------------------------------
 
@@ -22,6 +23,19 @@ def list_of_floats(a):
 # Define a custom argument type for a list of strings
 def list_of_strings(a):
     return a.split(",")
+
+
+# Define a custom argument type for a list of ints
+def list_of_ints(a):
+    return [int(x) for x in a.split(",") if x]
+
+
+# Each log ends with the command that made it, so RPP-run-all.py can repeat the fit
+COMMAND_TAG = "RPP command: "
+
+
+def command_line(argv):
+    return shlex.join([os.path.basename(sys.argv[0]) or "RPP-spec-onoff.py"] + list(argv))
 
 
 def get_parser():
@@ -63,6 +77,12 @@ def get_parser():
         help="Add the date and time to output filenames.",
         default=False,
         action="store_true",
+    )
+    parser.add_argument(
+        "--freeze",
+        help="Comma-separated list of parameter numbers (1-based, in model order) to freeze at their starting values.",
+        type=list_of_ints,
+        default=[],
     )
     return parser
 
@@ -126,6 +146,8 @@ def cflux(cflux_model_str,model_pars,cflux_start_pars,loadfile=None):
 
 
 def main(argv=None):
+    if argv is None:
+        argv = sys.argv[1:]
     args = get_parser().parse_args(argv)
 
     # Load models -------------------------------------------------------
@@ -139,6 +161,8 @@ def main(argv=None):
     spec1.ignore("0.0-0.25, 8.0-**")
     m1 = Model(args.model_str, modName="m")
     m1.setPars(args.model_startvals)
+    for ii in args.freeze:
+        m1(ii).frozen = True
     AllModels.show()
     AllData.show()
 
@@ -168,6 +192,9 @@ def main(argv=None):
     # frozen_list.append('\n\nFROZEN automatically b/c of sigma = -1 after initial fit:\n')
     for m in [m1]:
         for ii in range(m.startParIndex, m.nParameters + 1):
+            if m(ii).frozen:
+                # Frozen with --freeze: leave it at its starting value
+                continue
             if m(ii).sigma == -1 or m(ii).sigma > 10 * np.abs(m(ii).values[0]):
                 # if m(ii).sigma == -1:
                 # If bot,top values allow zero, freeze it at zero
@@ -211,6 +238,9 @@ def main(argv=None):
     fd = open(logfile, "a+")
     for f in frozen_list:
         fd.write(f)
+    if args.freeze:
+        fd.write("\n\nFROZEN at the starting value by --freeze: " + ",".join(map(str, args.freeze)) + "\n")
+    fd.write("\n\n" + COMMAND_TAG + command_line(argv) + "\n")
     fd.close()
 
     if os.path.exists(xcmfile) and not args.warn:

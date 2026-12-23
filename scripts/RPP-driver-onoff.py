@@ -4,6 +4,17 @@ import sys, os
 import re
 
 
+# The standard models, and the short names used in the output file names
+MODELS = [
+    "tbabs*bbody",
+    "tbabs*powerlaw",
+    "tbabs*(bbody + bbody)",
+    "tbabs*(bbody + powerlaw)",
+    "tbabs*(bbody + bbody + powerlaw)",
+]
+MODELS_SHORT = ["bb", "pow", "2bb", "bbpow", "2bbpow"]
+
+
 def get_parser():
     parser = argparse.ArgumentParser(
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
@@ -45,6 +56,11 @@ def get_parser():
         help="The starting value of the powelaw normalization.",
         default="0.01",
     )
+    parser.add_argument(
+        "--models",
+        help="Comma-separated list of the models to fit, from: " + ", ".join(MODELS_SHORT) + ".",
+        default=",".join(MODELS_SHORT),
+    )
     return parser
 
 
@@ -62,16 +78,14 @@ def main(argv=None):
     plaw_startvals = args.powerlaw_index+','+args.powerlaw_norm
     bbody_startvals_list = [bbody1_startvals, bbody2_startvals]
 
-    models = [
-        "tbabs*bbody",
-        "tbabs*powerlaw",
-        "tbabs*(bbody + bbody)",
-        "tbabs*(bbody + powerlaw)",
-        "tbabs*(bbody + bbody + powerlaw)"
-    ]
-    models_short = ['bb','pow','2bb','bbpow','2bbpow']
+    selected = [x.strip() for x in args.models.split(",") if x.strip()]
+    unknown = [x for x in selected if x not in MODELS_SHORT]
+    if unknown:
+        sys.exit("Unknown model(s) " + ", ".join(unknown) + "; choose from " + ", ".join(MODELS_SHORT))
 
-    for m,ms in zip(models,models_short):
+    for m,ms in zip(MODELS,MODELS_SHORT):
+        if ms not in selected:
+            continue
         components = re.sub(r'[^a-zA-Z]+',' ',m)
         components = components.split()
 

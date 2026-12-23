@@ -2,6 +2,17 @@
 
 Scripts for the rotation-powered pulsar catalog spectral analysis. They need HEASoft and PyXspec. See {doc}`../guide/rpp` for how they fit together.
 
+(rpp-run-all)=
+## RPP-run-all.py
+
+Runs, or reruns, the whole analysis of one pulsar: {ref}`RPP-prep.py <rpp-prep>`, then the pulsed spectral fits. It repeats the last analysis as closely as it can. See {ref}`rpp-run-all-guide`.
+
+```{argparse}
+:filename: ../scripts/RPP-run-all.py
+:func: get_parser
+:prog: RPP-run-all.py
+```
+
 (rpp-prep)=
 ## RPP-prep.py
 
@@ -85,7 +96,7 @@ Fits the standard set of models to the pulsed (on-pulse minus off-pulse) spectru
 (rpp-spec-onoff)=
 ## RPP-spec-onoff.py
 
-Fits one model to the pulsed (on-pulse minus off-pulse) spectrum.
+Fits one model to the pulsed (on-pulse minus off-pulse) spectrum. `--freeze` holds parameters at their starting values. The log ends with the command that made it, so {ref}`RPP-run-all.py <rpp-run-all>` can repeat the fit.
 
 ```{argparse}
 :filename: ../scripts/RPP-spec-onoff.py
