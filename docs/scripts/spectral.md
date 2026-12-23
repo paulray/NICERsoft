@@ -138,6 +138,17 @@ Fits one model to the pulsed (on-pulse minus off-pulse) spectrum.
 :prog: RPP-pulsed_yml.py
 ```
 
+(rpp-update-rppcat)=
+## RPP-update-RPPcat.py
+
+Copies the profile and pulsed-spectrum results from an analysis directory into a clone of the RPPcat catalog repo, and checks its par file against the one used in the analysis. It shows what it will do and asks before copying, then offers to commit the changes. See {ref}`rpp-catalog-update`.
+
+```{argparse}
+:filename: ../scripts/RPP-update-RPPcat.py
+:func: get_parser
+:prog: RPP-update-RPPcat.py
+```
+
 (plotsrcbkg)=
 ## plotsrcbkg.py
 

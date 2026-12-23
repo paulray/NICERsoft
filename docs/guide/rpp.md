@@ -70,3 +70,31 @@ For fits done by hand in XSPEC:
 - {ref}`RPP-scorpeon_yml.py <rpp-scorpeon-yml>` and
   {ref}`RPP-pulsed_yml.py <rpp-pulsed-yml>` collect the results from the log
   of that script into a YAML file.
+
+(rpp-catalog-update)=
+## Adding results to the catalog
+
+{ref}`RPP-update-RPPcat.py <rpp-update-rppcat>` copies a pulsar's results
+from its analysis directory into the RPPcat repo (by default `~/src/RPPcat`;
+use `--rppcat` for another clone):
+
+```bash
+RPP-update-RPPcat.py --dry-run /mnt/nicer/analysis/RPPcat/J1012+5307/under500
+```
+
+- The `<psr>_prof.png`, `<psr>_prof_multi.png` and `<psr>_profinfo.yml` files
+  replace the copies in `RPP-Profiles/` when they differ.
+- For each model, the newest set of pulsed-spectrum results
+  (`<psr>-onoff-<model>-<timestamp>.{yml,log,xcm,png}`) goes into
+  `RPP-OnOff-Spectra/<psr>/`. Older sets of that model become outdated.
+- The script lists each model's fit statistic and asks for the best model
+  (`--best` to give it). An extra copy of that model's set goes at the top
+  level of `RPP-OnOff-Spectra/`, replacing the previous one.
+- The par file used for the analysis (`--parfile`, or the only `*.par` in the
+  analysis directory or its parent) is compared with the one in
+  `RPP-parfiles/`, and replaces it if they differ.
+
+The script prints the plan and asks before copying. It then offers to
+`git add` the new and changed files, `git rm` the outdated ones and commit.
+It never pushes. `--dry-run` prints the plan without asking or changing
+anything.

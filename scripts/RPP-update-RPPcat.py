@@ -69,7 +69,7 @@ def get_parser():
     )
     parser.add_argument(
         "--parfile",
-        help="Par file used for the analysis (default: the only *.par in the analysis dir or its parent).",
+        help="Par file used for the analysis (default: the only .par file in the analysis dir or its parent).",
         default=None,
     )
     parser.add_argument(
