@@ -42,7 +42,12 @@ It:
    H-test band (`toa_*` keys in `optres`) and in the energy band that
    minimizes it (`toares`). Values are in phase units; multiply by the period
    for time. `--toa-mc` adds a Monte Carlo check of the bound, which fails
-   for faint pulsars and double-peaked profiles.
+   for faint pulsars and double-peaked profiles. With `--lat3pc` (the
+   pulsar's Fermi LAT 3PC data file) and/or `--radio` (an ASCII radio
+   template), it also makes a multiband profile, `<psr name>_prof_multi.png`.
+   Use `--radio` for pulsars not in 3PC, or whose par file does not use the
+   3PC TZR parameters, since the radio and X-ray phases only line up when
+   they share a reference phase.
 8. Makes on-pulse and off-pulse spectra with
    {ref}`RPP-pulsedspec.py <rpp-pulsedspec>`, for fitting the pulsed spectrum.
 
@@ -85,7 +90,7 @@ The first time, give the data directory with `--datadir`. After that, it
 repeats the last analysis as closely as it can:
 
 - **Source name:** the one the existing outputs use (`--srcname` to change it).
-- **Data directory, `--p0` and `--cps_cut_percentile`:** the last run's.
+- **Data directory, `--p0`, `--cps_cut_percentile` and `--radio`:** the last run's.
   RPP-prep.py adds the command line of each completed run to
   `RPP-prep-history.txt`, and the newest line is used. For runs from before
   that record, the data directory comes from `rawmkffiles.txt`, and the other
@@ -100,6 +105,11 @@ repeats the last analysis as closely as it can:
   nioptcuts.py does not run (`--optimize-band` to run it, or `--emin` and
   `--emax`).
 - **`--par_range`** is used only when given.
+- **Multiband profile:** made from the pulsar's 3PC data file, if
+  `/Projects/GLAST/3PC_CatalogData/3PC_ProfileData` (`--lat3pc-dir` to use
+  another directory) has `<srcname>_3PC_data.fits` or a file for the par
+  file's PSRJ name. A radio template given with `--radio` is remembered for
+  later runs; `--radio none` stops using it.
 - **Spectral fits:** each model is refit the way it was last fit, by repeating
   the command at the end of its newest log, with the same starting values and
   frozen parameters. A fit whose log predates these records starts from its

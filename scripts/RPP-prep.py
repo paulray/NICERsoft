@@ -132,6 +132,17 @@ def get_parser():
         type=float,
         default=None
     )
+    parser.add_argument(
+        "--lat3pc",
+        help="Fermi LAT 3PC data file for this pulsar (passed to RPP-profile.py, for the multiband profile).",
+        default=None,
+    )
+    parser.add_argument(
+        "--radio",
+        help="ASCII radio template (passed to RPP-profile.py, for the multiband profile). "
+        "Use for pulsars not in 3PC, or whose par file does not use the 3PC TZR parameters.",
+        default=None,
+    )
     # NEW: expose Bayesian Blocks p0 as a CLI option (passed through to RPP-profile.py)
     parser.add_argument(
         "--p0",
@@ -355,6 +366,11 @@ def main(argv=None):
         cmd = 'RPP-profile.py --outbase prof --optemin '+str(emin_kev)+' --optemax '+str(emax_kev)+' --p0 '+str(args.p0)+' merged_cut.evt'
     else:
         cmd = 'RPP-profile.py --srcname '+args.srcname+' --outbase '+args.srcname+'_prof'+' --optemin '+str(emin_kev)+' --optemax '+str(emax_kev)+' --p0 '+str(args.p0)+' merged_cut.evt'
+    # Multiband profile (<outbase>_multi.png) from the 3PC data file and/or a radio template
+    if args.lat3pc is not None:
+        cmd += ' --lat3pc ' + shlex.quote(args.lat3pc)
+    if args.radio is not None:
+        cmd += ' --radio ' + shlex.quote(args.radio)
     print(cmd)
     os.system(cmd)
 

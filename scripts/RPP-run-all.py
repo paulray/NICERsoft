@@ -10,8 +10,10 @@ analysis as closely as it can:
   the par file and no event file is newer than it.
 - The energy band is the one from the last run (<srcname>_profinfo.yml), so
   nioptcuts.py does not run again.
-- The data dir, --p0 and --cps_cut_percentile are the last run's, from
-  RPP-prep-history.txt (which RPP-prep.py keeps).
+- The data dir, --p0, --cps_cut_percentile and the radio template are the
+  last run's, from RPP-prep-history.txt (which RPP-prep.py keeps).
+- The multiband profile uses the pulsar's 3PC data file, if there is one in
+  the 3PC profile directory, and the radio template, if there is one.
 - Each spectral model is refit the way it was last fit: the command at the end
   of its newest log is repeated, keeping its starting values and frozen
   parameters. Fits from before the logs recorded their command start from
@@ -32,6 +34,7 @@ PSR_RE = re.compile(r"^[BJ]\d{4}[+-]\d{2,4}[A-Z]?$")
 COMMAND_TAG = "RPP command: "
 LOADFILE = "load_pulsedspec.py"
 PREP_HISTORY = "RPP-prep-history.txt"  # written by RPP-prep.py, one line per completed run
+LAT3PC_DIR = "/Projects/GLAST/3PC_CatalogData/3PC_ProfileData"
 
 # The standard models, as in RPP-driver-onoff.py (keep the two in step)
 MODELS = {
@@ -113,6 +116,17 @@ def get_parser():
         default=None,
     )
     parser.add_argument(
+        "--lat3pc-dir",
+        help="Directory of the Fermi LAT 3PC profile data files (<psr>_3PC_data.fits), for the multiband profile.",
+        default=LAT3PC_DIR,
+    )
+    parser.add_argument(
+        "--radio",
+        help="ASCII radio template for the multiband profile, for pulsars not in 3PC or whose par file does "
+        "not use the 3PC TZR parameters (default: the last run's; 'none' to stop using it).",
+        default=None,
+    )
+    parser.add_argument(
         "--fresh",
         help="Fit every standard model with RPP-driver-onoff.py's defaults, ignoring earlier fits.",
         action="store_true",
@@ -184,6 +198,8 @@ def last_prep_run():
     p.add_argument("--cps_cut_percentile", type=float)
     p.add_argument("--emin")
     p.add_argument("--emax")
+    p.add_argument("--lat3pc")
+    p.add_argument("--radio")
     for flag in ("--no_psrpipe", "--rephase", "--par_range"):
         p.add_argument(flag, action="store_true")
     try:
@@ -210,6 +226,37 @@ def find_datadir(args, last):
                     dirs.add(os.path.dirname(os.path.dirname(os.path.dirname(line))))
         if len(dirs) == 1:
             return dirs.pop(), "rawmkffiles.txt from the last run"
+    return None, None
+
+
+def find_lat3pc(args, src):
+    """The 3PC profile data file for this pulsar, looked up by source name or the par file's name."""
+    names = [src]
+    parname = par_psrname(args.parfile)
+    if parname and parname not in names:
+        names.append(parname)
+    for name in names:
+        path = os.path.join(args.lat3pc_dir, f"{name}_3PC_data.fits")
+        if os.path.exists(path):
+            return path
+    for name in names:
+        matches = sorted(glob(os.path.join(args.lat3pc_dir, f"{name}*3PC*.fits")))
+        if len(matches) == 1:
+            return matches[0]
+    return None
+
+
+def find_radio(args, last):
+    if args.radio is not None:
+        if args.radio.lower() == "none":
+            return None, "--radio none"
+        if not os.path.isfile(args.radio):
+            sys.exit(f"Radio template {args.radio} not found")
+        return os.path.abspath(args.radio), "--radio"
+    if last is not None and last.radio:
+        if os.path.isfile(last.radio):
+            return last.radio, f"the last run ({PREP_HISTORY})"
+        print(f"WARNING: the last run's radio template {last.radio} no longer exists; not using it.")
     return None, None
 
 
@@ -480,6 +527,19 @@ def main(argv=None):
                 print(f"{label:14s}RPP-prep.py's default (no {PREP_HISTORY}; give --{opt} if the last run used another value)")
             else:
                 print(f"{label:14s}RPP-prep.py's default (as in the last run)")
+
+        # Multiband profile: the 3PC data file, if 3PC has this pulsar, and/or a radio template
+        lat3pc = find_lat3pc(args, src)
+        radio, radio_from = find_radio(args, last)
+        if lat3pc:
+            prep += ["--lat3pc", lat3pc]
+        if radio:
+            prep += ["--radio", radio]
+        if lat3pc or radio:
+            parts = ([f"3PC {lat3pc}"] if lat3pc else []) + ([f"radio {radio} (from {radio_from})"] if radio else [])
+            print(f"Multiband:    {'; '.join(parts)}")
+        else:
+            print(f"Multiband:    none (no 3PC data for {src} in {args.lat3pc_dir}, and no --radio)")
         prep += [args.parfile, datadir]
 
     # --- Spectral fits -------------------------------------------------------
