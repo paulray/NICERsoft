@@ -248,6 +248,9 @@ def main(argv=None):
 
     # Load data
     exec(open(args.loadfile).read())
+    # exec() inside a function can't create local variables,
+    # so get the spectrum the load file set up from XSPEC directly.
+    spec1 = AllData(1)
     spec1.ignore("bad")
     spec1.ignore("0.0-0.25")
 

@@ -158,6 +158,12 @@ def main(argv=None):
     Xset.abund = "wilm"
 
     exec(open(args.loadfile).read())
+
+    # exec() inside a function can't create local variables,
+
+    # so get the spectrum the load file set up from XSPEC directly.
+
+    spec1 = AllData(1)
     spec1.ignore("0.0-0.25, 8.0-**")
     m1 = Model(args.model_str, modName="m")
     m1.setPars(args.model_startvals)
@@ -434,6 +440,9 @@ def main(argv=None):
 
     AllModels.clear()
     exec(open(args.loadfile).read())
+    # exec() inside a function can't create local variables,
+    # so get the spectrum the load file set up from XSPEC directly.
+    spec1 = AllData(1)
     spec1.ignore("0.0-0.25, 8.0-**") 
     #Xset.save('test.xcm0')
 
