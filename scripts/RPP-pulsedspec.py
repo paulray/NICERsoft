@@ -88,7 +88,7 @@ def main(argv=None):
     g.write("back off_pulse.pha \n")
     g.write("setplot energy \n")
     g.write("ignore bad \n")
-    g.write("ignore **-0.2 10.0-** \n")
+    g.write("ignore **-0.25 10.0-** \n")
     g.write("query yes \n")
     g.write("abund wilm \n")
     g.close()
@@ -101,7 +101,7 @@ def main(argv=None):
     g.write("spec1.response.arf = '"+args.arf+"' \n")
     g.write("spec1.background = 'off_pulse.pha' \n")
     g.write("AllData.ignore('bad')\n")
-    g.write("AllData.ignore('**-0.2 10.0-**')\n")
+    g.write("AllData.ignore('**-0.25 10.0-**')\n")
     g.close()
 
 
