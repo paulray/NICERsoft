@@ -153,8 +153,42 @@ def compute_blocks(ph,p0=0.005):
     return bb_hist, bb_edges
 
 
-def band_analysis(ph_band, bandemin, bandemax, ax=None, plotoffpulse=False, *, exp, args):
-    "Perform analysis for a specific energy band and return dict of results"
+def offpulse_pulsed_rate(ph, offpulse, exp):
+    """Pulsed count rate: the total rate minus the rate in the off-pulse phase window.
+
+    This is averaged over the full pulse period.  The off-pulse rate stands in for
+    the unpulsed level (background plus any unpulsed source emission), the same
+    choice RPP-pulsedspec.py makes when it uses this window as the spectral
+    background.  No Fourier model is used, because its minimum is biased low by
+    ringing (narrow pulses) and by noise, which overestimates the pulsed rate.
+
+    offpulse is [start, stop], and wraps through phase 1.0 if stop < start.  Returns
+    (rate, err) in c/s, with Poisson errors from both the on- and off-pulse counts, or
+    (nan, nan) if the window covers all phases (no pulsations found).
+    """
+    lo, hi = offpulse
+    if lo < hi:
+        width = hi - lo
+        noff = np.count_nonzero((ph >= lo) & (ph < hi))
+    else:
+        width = 1.0 - lo + hi
+        noff = np.count_nonzero((ph >= lo) | (ph < hi))
+    if not 0.0 < width < 1.0:
+        return float("nan"), float("nan")
+    non = len(ph) - noff
+    # Total - off-pulse level over all phases = non - noff * (on width / off width)
+    scale = (1.0 - width) / width
+    return float((non - noff * scale) / exp), float(np.sqrt(non + noff * scale**2) / exp)
+
+
+def band_analysis(
+    ph_band, bandemin, bandemax, ax=None, plotoffpulse=False, *, exp, args, offpulse=None
+):
+    """Perform analysis for a specific energy band and return dict of results
+
+    offpulse is the off-pulse window for the pulsed rate.  If None, the window found
+    in this band (BB_OFFPULSE) is used.
+    """
     print(
         f"Band  {bandemin} - {bandemax}: {len(ph_band)} photons, {len(ph_band)/exp:.3f} c/s"
     )
@@ -175,16 +209,6 @@ def band_analysis(ph_band, bandemin, bandemax, ax=None, plotoffpulse=False, *, e
     n, c, s = compute_fourier(ph_band, nh=args.numharm)
     model = evaluate_fourier(n, c, s, args.nbins)
     model_bins = np.arange(args.nbins) / args.nbins
-    pcounts = (model - model.min()).sum()
-    pcounts_err = np.sqrt(model.sum() + model.min() * len(model))
-    resdict["pulsed_rate"] = float(pcounts / exp)
-    resdict["pulsed_rate_err"] = float(pcounts_err / exp)
-
-    print(
-        "    Pulsed counts = {0:.3f}, pulsed count rate = {1:.3f}+/-{2:.4f} c/s".format(
-            pcounts, pcounts / exp, pcounts_err / exp
-        )
-    )
 
     prof, edges = np.histogram(
         ph_band,
@@ -234,6 +258,15 @@ def band_analysis(ph_band, bandemin, bandemax, ax=None, plotoffpulse=False, *, e
     else:
         resdict["BB_OFFPULSE"] = [float(bb_edges[minidx]), float(bb_edges[minidx + 1])]
     print(f"BB_OFFPULSE: {resdict['BB_OFFPULSE']}")
+
+    if offpulse is None:
+        offpulse = resdict["BB_OFFPULSE"]
+    rate, rate_err = offpulse_pulsed_rate(ph_band, offpulse, exp)
+    resdict["pulsed_rate"] = rate
+    resdict["pulsed_rate_err"] = rate_err
+    print(
+        f"    Pulsed counts = {rate * exp:.3f}, pulsed count rate = {rate:.5f}+/-{rate_err:.5f} c/s"
+    )
         
     if ax:
         ax.step(
@@ -582,8 +615,15 @@ def main(argv=None):
     optres = band_analysis(
         ph_opt, args.optemin, args.optemax, ax=axs[0], plotoffpulse=True, exp=exp, args=args
     )
-    softres = band_analysis(ph_soft, SOFT_EMIN, SOFT_EMAX, ax=axs[1], exp=exp, args=args)
-    hardres = band_analysis(ph_hard, HARD_EMIN, HARD_EMAX, ax=axs[2], exp=exp, args=args)
+    # Pulsed rates in all bands use the optimal band's off-pulse window.  A window chosen
+    # as the lowest block in each band would bias the rate of a weak band high.
+    offpulse = optres["BB_OFFPULSE"]
+    softres = band_analysis(
+        ph_soft, SOFT_EMIN, SOFT_EMAX, ax=axs[1], exp=exp, args=args, offpulse=offpulse
+    )
+    hardres = band_analysis(
+        ph_hard, HARD_EMIN, HARD_EMAX, ax=axs[2], exp=exp, args=args, offpulse=offpulse
+    )
 
     # TOA accuracy: in the H-test band (added to optres) and in the band that
     # minimizes the TOA uncertainty (toares). Phase units, for TOA_EXP seconds.
