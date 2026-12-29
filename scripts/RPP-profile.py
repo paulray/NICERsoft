@@ -13,6 +13,22 @@ import os.path
 
 outdict = {}
 
+# Number of phase bins for the profiles saved in the .yml file (profile_counts).
+# Independent of --nbins, and a power of 2 so they can be rebinned by summing.
+PROFILE_NBINS = 256
+
+
+class FlowList(list):
+    "A list that is written to YAML on wrapped lines ([a, b, ...]) instead of one item per line."
+
+
+yaml.add_representer(
+    FlowList,
+    lambda dumper, data: dumper.represent_sequence(
+        "tag:yaml.org,2002:seq", data, flow_style=True
+    ),
+)
+
 # --- TOA accuracy (Cramer-Rao lower bound) settings ---
 TOA_EXP = 5000.0  # fiducial integration time (s) for the quoted TOA accuracy
 TOA_MAXHARM = 50  # highest harmonic considered
@@ -175,6 +191,11 @@ def band_analysis(ph_band, bandemin, bandemax, ax=None, plotoffpulse=False, *, e
         range=(0.0, 1.0),
         bins=np.linspace(0.0, 1.0, args.nbins + 1, endpoint=True),
     )
+    # Save a finely binned profile (raw counts, phase bins start at 0.0) in the results.
+    # Rate in bin i is profile_counts[i] / (exposure / len(profile_counts)).
+    fineprof, _ = np.histogram(ph_band, range=(0.0, 1.0), bins=PROFILE_NBINS)
+    resdict["profile_counts"] = FlowList(int(x) for x in fineprof)
+
     # print(f"Edges {edges}")
     prof = np.array(prof, dtype=float)
     rates = prof / (exp / args.nbins)
