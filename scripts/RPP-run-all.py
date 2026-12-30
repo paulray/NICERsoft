@@ -281,13 +281,19 @@ def find_band(args, src):
 
 
 def files_without_phases(evtfiles):
-    """Event files that have no PULSE_PHASE column."""
+    """Event files with events but no PULSE_PHASE column.
+
+    Files with no events are skipped: photonphase cannot add phases to them, and
+    RPP-prep.py leaves them out of the merged events.
+    """
     from astropy.io import fits
 
     missing = []
     for evt in evtfiles:
         try:
             with fits.open(evt, mode="denywrite") as hdul:
+                if hdul["EVENTS"].header["NAXIS2"] == 0:
+                    continue
                 cols = [c.upper() for c in hdul["EVENTS"].columns.names]
         except Exception:
             cols = []
